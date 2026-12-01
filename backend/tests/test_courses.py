@@ -117,3 +117,12 @@ async def test_list_notebooks_excludes_lessons_without_link():
         data = response.json()
         assert all(item["colab_url"] for item in data)
         assert "Reading assignment" not in [item["title"] for item in data]
+
+@pytest.mark.asyncio
+async def test_update_progress_lesson_not_found():
+    """Test that updating progress for a non-existent lesson returns 404."""
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post("/api/courses/progress/999?user_id=1", json={"completed": True})
+        assert response.status_code == 404
+
