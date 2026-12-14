@@ -29,7 +29,7 @@ class CourseService:
     async def get_lessons_with_notebooks(self) -> list[Lesson]:
         result = await self.db.execute(
             select(Lesson)
-            .where(Lesson.colab_url.is_not(None))
+            .where(Lesson.colab_url.is_not(None) & (Lesson.colab_url != ""))
             .order_by(Lesson.order)
         )
         return result.scalars().all()

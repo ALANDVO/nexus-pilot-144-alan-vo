@@ -119,6 +119,28 @@ async def test_list_notebooks_excludes_lessons_without_link():
         assert "Reading assignment" not in [item["title"] for item in data]
 
 @pytest.mark.asyncio
+async def test_list_notebooks_excludes_lessons_with_empty_colab_url():
+    """Test that listing notebooks excludes lessons with empty string colab_url."""
+    async with async_session_maker() as session:
+        module = await session.get(CourseModule, 1)
+        session.add(Lesson(
+            module_id=module.id,
+            title="Empty URL lesson",
+            content="Read the chapter.",
+            colab_url="",
+            order=2,
+        ))
+        await session.commit()
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.get("/api/courses/notebooks")
+        assert response.status_code == 200
+        data = response.json()
+        assert all(item["colab_url"] for item in data)
+        assert all(item["title"] != "Empty URL lesson" for item in data)
+
+
+@pytest.mark.asyncio
 async def test_update_progress_lesson_not_found():
     """Test that updating progress for a non-existent lesson returns 404."""
     transport = ASGITransport(app=app)
