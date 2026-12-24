@@ -1,7 +1,8 @@
 import pytest
+from sqlalchemy import select
 from app.core.database import async_session_maker, engine
 from app.main import app
-from app.models.course import Base, CourseModule, Lesson
+from app.models.course import Base, CourseModule, Lesson, UserProgress
 from httpx import ASGITransport, AsyncClient
 
 
@@ -148,3 +149,35 @@ async def test_update_progress_lesson_not_found():
         response = await client.post("/api/courses/progress/999?user_id=1", json={"completed": True})
         assert response.status_code == 404
 
+
+@pytest.mark.asyncio
+async def test_update_progress():
+    """Test updating progress for an existing lesson."""
+    async with async_session_maker() as session:
+        # Get the module and lesson
+        module = await session.get(CourseModule, 1)
+        lesson = await session.get(Lesson, 1)
+        # Create a user progress record
+        progress = UserProgress(user_id=1, lesson_id=lesson.id)
+        session.add(progress)
+        await session.commit()
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        # Update progress to completed
+        response = await client.post(f"/api/courses/progress/{lesson.id}?user_id=1", json={"completed": True})
+        assert response.status_code == 200
+        data = response.json()
+        assert data["completed"] == True
+        assert data["lesson_id"] == lesson.id
+        assert data["user_id"] == 1
+        assert data["completed_at"] is not None
+
+        # Verify it was persisted
+        async with async_session_maker() as session2:
+            result = await session2.execute(
+                select(UserProgress).where(UserProgress.id == progress.id)
+            )
+            persisted = result.scalar_one()
+            assert persisted.completed == 1
+            assert persisted.completed_at is not None
