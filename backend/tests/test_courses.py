@@ -181,3 +181,19 @@ async def test_update_progress():
             persisted = result.scalar_one()
             assert persisted.completed == 1
             assert persisted.completed_at is not None
+
+
+@pytest.mark.asyncio
+async def test_update_progress_new_record():
+    """Test updating progress creates a new progress record when none exists."""
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        # Update progress to completed for user 1, lesson 1
+        # No progress record exists yet - API should create one
+        response = await client.post("/api/courses/progress/1?user_id=1", json={"completed": True})
+        assert response.status_code == 200
+        data = response.json()
+        assert data["completed"] == True
+        assert data["lesson_id"] == 1
+        assert data["user_id"] == 1
+        assert data["completed_at"] is not None
